@@ -8,3 +8,4 @@ TODO.md
 __pycache__/
 .ipynb_checkpoints/
 .coverage
+.DS_Store
