@@ -1,0 +1,2 @@
+# Rag Chatbot
+This repository contains code and resources for a Retrieval-Augmented Generation (RAG) chatbot. The chatbot leverages advanced language models and retrieval techniques to provide accurate and context-aware responses.
