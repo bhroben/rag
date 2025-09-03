@@ -1,0 +1,64 @@
+[build-system]
+requires = ["flit_core >=3.2,<4"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "rag"
+version = "0.0.1"
+description = "A short description of the project."
+authors = [
+  { name = "bhroben" },
+]
+license = { file = "LICENSE" }
+readme = "README.md"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License"
+]
+dependencies = [
+    "mkdocs",
+    "pip",
+    "pytest",
+    "python-dotenv",
+    "ruff",
+    "tqdm",
+    "mkdocs-material",
+    "pandas",
+    "numpy",
+    "mkdocs-material",
+    "mkapi",
+    "matplotlib",
+    "seaborn",
+    "langchain-text-splitters",
+    "langchain-community",
+    "langgraph",
+    "langchain[google-genai]",
+    "google-generativeai",
+    "beautifulsoup4",
+    "ipykernel",
+    "ipywidgets>=8.1.7",
+    "fastembed>=0.7.3",
+    "langchain-chroma>=0.2.6",
+    "langchain-huggingface>=0.3.1",
+    "sentence-transformers>=5.1.1",
+    "trafilatura>=2.0.0",
+    "pypdf2>=3.0.1",
+    "pytest-cov>=7.0.0",
+    "pytest-mock>=3.15.1",
+    "langchain-ollama>=0.3.10",
+]
+
+requires-python = "~=3.12.0"
+
+[tool.ruff]
+line-length = 99
+src = ["rag"]
+include = ["pyproject.toml", "rag/**/*.py"]
+
+[tool.ruff.lint]
+extend-select = ["I"]  # Add import sorting
+ignore = ["E501"] # Ignore line length
+
+[tool.ruff.lint.isort]
+known-first-party = ["src.rag"]
+force-sort-within-sections = true
