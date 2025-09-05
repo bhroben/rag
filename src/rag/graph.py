@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 from langchain.chat_models import init_chat_model
 from langchain.prompts import ChatPromptTemplate
 from langchain_core.documents import Document
+from langchain_ollama.llms import OllamaLLM
 from langgraph.graph import StateGraph, START
 from pydantic import BaseModel, Field
 from typing_extensions import Annotated, TypedDict
@@ -103,12 +104,25 @@ class RAGWorkflow:
         """
         if self._llm is None:
             try:
-                self._llm = init_chat_model(
-                    self.config.llm_model, model_provider=self.config.llm_provider
-                )
-                logger.info(
-                    f"Initialized LLM: {self.config.llm_model} ({self.config.llm_provider})"
-                )
+                if self.config.llm_provider == "ollama":
+                    # Initialize Ollama LLM
+                    self._llm = OllamaLLM(
+                        model=self.config.ollama_model,
+                        base_url=self.config.ollama_base_url
+                    )
+                    logger.info(
+                        f"Initialized Ollama LLM: {self.config.ollama_model}"
+                    )
+                else:
+                    # Initialize Google Gemini or other providers
+                    self._llm = init_chat_model(
+                        self.config.llm_model,
+                        model_provider=self.config.llm_provider
+                    )
+                    logger.info(
+                        f"Initialized LLM: {self.config.llm_model} "
+                        f"({self.config.llm_provider})"
+                    )
             except Exception as e:
                 logger.error(f"Failed to initialize LLM: {e}")
                 raise
@@ -213,21 +227,46 @@ class RAGWorkflow:
             })
 
             llm = self.get_llm()
-            structured_llm = llm.with_structured_output(AnswerWithSources)
-            response = structured_llm.invoke(messages)
-
-            # Ensure sources are included as Source objects
-            if hasattr(response, "sources") and not response.sources:
-                response.sources = source_objects[:5]  # Limit to top 5 sources
-            elif hasattr(response, "sources") and response.sources:
-                # If LLM returned sources, ensure they are properly formatted
-                # Keep the LLM's sources but add our metadata if missing
-                for i, source in enumerate(response.sources[:5]):
-                    if i < len(source_objects):
-                        if not source.origin:
-                            source.origin = source_objects[i].origin
-                        if not source.snippet:
-                            source.snippet = source_objects[i].snippet
+            
+            # Handle different LLM types
+            if self.config.llm_provider == "ollama":
+                # For Ollama, we get plain text response
+                # and create our own AnswerWithSources
+                if hasattr(messages, "to_string"):
+                    prompt_text = messages.to_string()
+                else:
+                    # Fallback for different message formats
+                    prompt_text = str(messages)
+                
+                answer_text = llm.invoke(prompt_text)
+                # Convert to string safely
+                if isinstance(answer_text, str):
+                    final_answer = answer_text
+                elif hasattr(answer_text, 'content'):
+                    final_answer = str(answer_text.content)
+                else:
+                    final_answer = str(answer_text)
+                    
+                response = AnswerWithSources(
+                    answer=final_answer,
+                    sources=source_objects[:5]  # Use our extracted sources
+                )
+            else:
+                # For Google Gemini and other chat models
+                structured_llm = llm.with_structured_output(AnswerWithSources)
+                response = structured_llm.invoke(messages)
+                
+                # Ensure sources are included as Source objects
+                if hasattr(response, "sources") and not response.sources:
+                    response.sources = source_objects[:5]
+                elif hasattr(response, "sources") and response.sources:
+                    # Keep LLM's sources but add metadata if missing
+                    for i, source in enumerate(response.sources[:5]):
+                        if i < len(source_objects):
+                            if not source.origin:
+                                source.origin = source_objects[i].origin
+                            if not source.snippet:
+                                source.snippet = source_objects[i].snippet
 
             logger.info(f"Generated answer with {len(source_objects)} sources")
             return {"answer": response}

@@ -103,6 +103,10 @@ class RAGConfig:
     # LLM settings
     llm_model: str = "gemini-2.5-flash"
     llm_provider: str = "google_genai"
+    
+    # Ollama settings (alternative to Google Gemini)
+    ollama_model: str = "llama3.2"
+    ollama_base_url: str = "http://localhost:11434"
 
     # Document processing settings
     max_concurrent_requests: int = 10
@@ -143,7 +147,10 @@ class RAGConfig:
         Returns:
             Dict[str, int]: Configuration for text splitting parameters.
         """
-        return {"chunk_size": self.chunk_size, "chunk_overlap": self.chunk_overlap}
+        return {
+            "chunk_size": self.chunk_size,
+            "chunk_overlap": self.chunk_overlap
+        }
 
     def add_website_config(self, website_config: WebsiteConfig) -> None:
         """Add a website configuration.
@@ -252,3 +259,43 @@ ml_config.add_website_config(PANDAS_CONFIG)
 ml_config.add_website_config(PYTORCH_CONFIG)
 ml_config.add_website_config(SKLEARN_CONFIG)
 ml_config.add_website_config(NUMPY_CONFIG)
+
+
+# Helper functions to create configurations for different LLM providers
+def create_gemini_config(collection_name: str = "rag_collection") -> RAGConfig:
+    """Create a configuration for Google Gemini LLM.
+    
+    Args:
+        collection_name: Name for the vector database collection.
+        
+    Returns:
+        RAGConfig: Configuration set up for Gemini.
+    """
+    return RAGConfig(
+        collection_name=collection_name,
+        llm_model="gemini-2.5-flash",
+        llm_provider="google_genai"
+    )
+
+
+def create_ollama_config(
+    collection_name: str = "rag_collection",
+    ollama_model: str = "llama3.2",
+    ollama_base_url: str = "http://localhost:11434"
+) -> RAGConfig:
+    """Create a configuration for Ollama LLM.
+    
+    Args:
+        collection_name: Name for the vector database collection.
+        ollama_model: Name of the Ollama model to use.
+        ollama_base_url: Base URL for Ollama server.
+        
+    Returns:
+        RAGConfig: Configuration set up for Ollama.
+    """
+    return RAGConfig(
+        collection_name=collection_name,
+        llm_provider="ollama",
+        ollama_model=ollama_model,
+        ollama_base_url=ollama_base_url
+    )
