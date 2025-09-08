@@ -83,8 +83,22 @@ class RAGWorkflow:
         self._prompt_template = None
         self._graph = None
 
-        # Ensure Google API key is set
-        self._setup_google_api_key()
+        # Setup API keys based on the configured provider
+        self._setup_api_keys()
+
+    def _setup_api_keys(self) -> None:
+        """Setup API keys based on the configured LLM provider."""
+        provider = self.config.llm_provider.lower()
+        
+        if provider == "google_genai":
+            self._setup_google_api_key()
+        elif provider == "openai":
+            self._setup_openai_api_key()
+        elif provider == "ollama":
+            # Ollama doesn't require API keys (runs locally)
+            logger.info("Using Ollama - no API key required")
+        else:
+            logger.warning(f"Unknown provider '{provider}' - no API key setup")
 
     def _setup_google_api_key(self) -> None:
         """Setup Google API key from environment variables."""
@@ -94,7 +108,24 @@ class RAGWorkflow:
                 os.environ["GOOGLE_API_KEY"] = api_key
                 logger.info("Google API key loaded from environment")
             else:
-                logger.warning("GOOGLE_API_KEY not found in environment variables")
+                logger.warning("GOOGLE_API_KEY not found in environment")
+
+    def _setup_openai_api_key(self) -> None:
+        """Setup OpenAI API key from config or environment variables."""
+        # First try config-provided key
+        if self.config.openai_api_key:
+            os.environ["OPENAI_API_KEY"] = self.config.openai_api_key
+            logger.info("OpenAI API key loaded from configuration")
+            return
+            
+        # Then try environment variables
+        if not os.environ.get("OPENAI_API_KEY"):
+            api_key = os.getenv("OPENAI_API_KEY")
+            if api_key:
+                os.environ["OPENAI_API_KEY"] = api_key
+                logger.info("OpenAI API key loaded from environment")
+            else:
+                logger.warning("OPENAI_API_KEY not found")
 
     def get_llm(self):
         """Get or create the language model instance.
@@ -112,6 +143,15 @@ class RAGWorkflow:
                     )
                     logger.info(
                         f"Initialized Ollama LLM: {self.config.ollama_model}"
+                    )
+                elif self.config.llm_provider == "openai":
+                    # Initialize OpenAI LLM
+                    self._llm = init_chat_model(
+                        self.config.openai_model,
+                        model_provider="openai"
+                    )
+                    logger.info(
+                        f"Initialized OpenAI LLM: {self.config.openai_model}"
                     )
                 else:
                     # Initialize Google Gemini or other providers
@@ -252,7 +292,8 @@ class RAGWorkflow:
                     sources=source_objects[:5]  # Use our extracted sources
                 )
             else:
-                # For Google Gemini and other chat models
+                # For Google Gemini, OpenAI and other chat models
+                # that support structured output
                 structured_llm = llm.with_structured_output(AnswerWithSources)
                 response = structured_llm.invoke(messages)
                 

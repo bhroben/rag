@@ -46,6 +46,7 @@ dependencies = [
     "pytest-cov>=7.0.0",
     "pytest-mock>=3.15.1",
     "langchain-ollama>=0.3.10",
+    "langchain-openai>=0.3.34",
 ]
 
 requires-python = "~=3.12.0"

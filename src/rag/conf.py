@@ -107,6 +107,10 @@ class RAGConfig:
     # Ollama settings (alternative to Google Gemini)
     ollama_model: str = "llama3.2"
     ollama_base_url: str = "http://localhost:11434"
+    
+    # OpenAI settings (alternative to Google Gemini)
+    openai_model: str = "gpt-4o-mini"
+    openai_api_key: Optional[str] = None
 
     # Document processing settings
     max_concurrent_requests: int = 10
@@ -298,4 +302,28 @@ def create_ollama_config(
         llm_provider="ollama",
         ollama_model=ollama_model,
         ollama_base_url=ollama_base_url
+    )
+
+
+def create_openai_config(
+    collection_name: str = "rag_collection",
+    openai_model: str = "gpt-4o-mini",
+    openai_api_key: Optional[str] = None
+) -> RAGConfig:
+    """Create a configuration for OpenAI LLM.
+    
+    Args:
+        collection_name: Name for the vector database collection.
+        openai_model: Name of the OpenAI model to use.
+        openai_api_key: OpenAI API key. If None, will try environment.
+        
+    Returns:
+        RAGConfig: Configuration set up for OpenAI.
+    """
+    return RAGConfig(
+        collection_name=collection_name,
+        llm_provider="openai",
+        llm_model=openai_model,
+        openai_model=openai_model,
+        openai_api_key=openai_api_key
     )
