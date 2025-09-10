@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import Mock, patch, MagicMock
 from langchain_core.documents import Document
 
-from src.rag.graph import RAGWorkflow, AnswerWithSources, RAGState
+from src.rag.graph import RAGWorkflow, AnswerWithSources, RAGState, Source
 from src.rag.db import VectorDatabase
 from src.rag.conf import RAGConfig
 
@@ -14,13 +14,28 @@ class TestAnswerWithSources:
     
     def test_answer_with_sources_creation(self):
         """Test creating AnswerWithSources."""
+        source1 = Source(
+            title="Source 1",
+            origin="source1",
+            snippet="snippet1"
+        )
+        source2 = Source(
+            title="Source 2",
+            origin="source2",
+            snippet="snippet2"
+        )
+        
         answer = AnswerWithSources(
             answer="Test answer",
-            sources=["source1", "source2"]
+            sources=[source1, source2]
         )
         
         assert answer.answer == "Test answer"
-        assert answer.sources == ["source1", "source2"]
+        assert len(answer.sources) == 2
+        assert answer.sources[0].title == "Source 1"
+        assert answer.sources[0].origin == "source1"
+        assert answer.sources[1].title == "Source 2"
+        assert answer.sources[1].origin == "source2"
     
     def test_answer_with_sources_validation(self):
         """Test AnswerWithSources validation."""
@@ -145,9 +160,14 @@ class TestRAGWorkflow:
         # Mock LLM
         mock_llm = Mock()
         mock_structured_llm = Mock()
+        mock_source = Source(
+            title="Example Source",
+            origin="http://example.com/1",
+            snippet="Content 1"
+        )
         mock_structured_llm.invoke.return_value = AnswerWithSources(
             answer="Generated answer",
-            sources=["http://example.com/1"]
+            sources=[mock_source]
         )
         mock_llm.with_structured_output.return_value = mock_structured_llm
         mock_get_llm.return_value = mock_llm
@@ -161,7 +181,8 @@ class TestRAGWorkflow:
         
         assert "answer" in result
         assert result["answer"].answer == "Generated answer"
-        assert "http://example.com/1" in result["answer"].sources
+        assert len(result["answer"].sources) == 1
+        assert result["answer"].sources[0].origin == "http://example.com/1"
     
     def test_generate_no_context(self, rag_workflow):
         """Test generation with no context."""
@@ -177,10 +198,15 @@ class TestRAGWorkflow:
     def test_invoke(self, mock_build_graph, rag_workflow):
         """Test workflow invocation."""
         mock_graph = Mock()
+        mock_source = Source(
+            title="Test Source",
+            origin="source1",
+            snippet="test snippet"
+        )
         mock_graph.invoke.return_value = {
             "answer": AnswerWithSources(
                 answer="Test answer",
-                sources=["source1"]
+                sources=[mock_source]
             )
         }
         mock_build_graph.return_value = mock_graph
@@ -189,9 +215,12 @@ class TestRAGWorkflow:
         
         assert isinstance(result, AnswerWithSources)
         assert result.answer == "Test answer"
-        assert result.sources == ["source1"]
+        assert len(result.sources) == 1
+        assert result.sources[0].origin == "source1"
         
-        mock_graph.invoke.assert_called_once_with({"question": "test question"})
+        mock_graph.invoke.assert_called_once_with(
+            {"question": "test question"}
+        )
     
     def test_invoke_empty_question(self, rag_workflow):
         """Test invocation with empty question."""
@@ -223,7 +252,8 @@ class TestRAGState:
     
     def test_rag_state_structure(self):
         """Test RAGState structure."""
-        # This is mainly for documentation - TypedDict doesn't enforce at runtime
+        # This is mainly for documentation - TypedDict doesn't enforce at
+        # runtime
         state: RAGState = {
             "question": "test question",
             "context": [Document(page_content="test")],

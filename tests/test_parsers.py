@@ -239,13 +239,13 @@ class TestDocumentProcessor:
         read_data="Test file content"
     )
     def test_process_text_files(self, mock_file, mock_exists, doc_processor):
-        """Test processing text files."""
+        """Test processing text files using unified process_files method."""
         mock_exists.return_value = True
         
         with patch.object(doc_processor.splitter, 'split_text') as mock_split:
             mock_split.return_value = ["chunk1", "chunk2"]
             
-            result = doc_processor.process_text_files(["test.txt"])
+            result = doc_processor.process_files(["test.txt"])
             
             assert len(result) == 2
             assert all(isinstance(doc, Document) for doc in result)
@@ -253,33 +253,33 @@ class TestDocumentProcessor:
             assert result[1].page_content == "chunk2"
             assert result[0].metadata["source"] == "test.txt"
             assert result[0].metadata["source_type"] == "txt"
-    
+
     def test_process_text_files_not_found(self, doc_processor):
-        """Test processing non-existent files."""
-        result = doc_processor.process_text_files(["nonexistent.txt"])
+        """Test processing non-existent files using process_files method."""
+        result = doc_processor.process_files(["nonexistent.txt"])
         assert result == []
-    
+
     @patch.object(PDFProcessor, 'extract_text')
     @patch('src.rag.parsers.Path.exists')
     def test_process_pdf_file(self, mock_exists, mock_extract, doc_processor):
-        """Test processing PDF file."""
+        """Test processing PDF file using unified process_files method."""
         mock_exists.return_value = True
         mock_extract.return_value = "PDF content extracted"
         
         with patch.object(doc_processor.splitter, 'split_text') as mock_split:
             mock_split.return_value = ["pdf chunk1", "pdf chunk2"]
             
-            result = doc_processor.process_pdf_file("test.pdf")
+            result = doc_processor.process_files(["test.pdf"])
             
             assert len(result) == 2
             assert result[0].page_content == "pdf chunk1"
             assert result[0].metadata["source"] == "test.pdf"
             assert result[0].metadata["source_type"] == "pdf"
-    
+
     def test_process_pdf_file_not_found(self, doc_processor):
-        """Test processing non-existent PDF."""
-        with pytest.raises(FileNotFoundError):
-            doc_processor.process_pdf_file("nonexistent.pdf")
+        """Test processing non-existent PDF using process_files method."""
+        result = doc_processor.process_files(["nonexistent.pdf"])
+        assert result == []
     
     def test_generate_document_ids(self, doc_processor):
         """Test generating document IDs."""
