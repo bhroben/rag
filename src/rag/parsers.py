@@ -550,25 +550,25 @@ class DocumentProcessor:
 
     def _process_single_pdf(self, pdf_path: str) -> List[Document]:
         """Process a single PDF file.
-        
+
         Args:
             pdf_path: Path to PDF file.
-            
+
         Returns:
             List[Document]: Processed documents.
         """
         logger.debug(f"Processing PDF file: {pdf_path}")
-        
+
         if not Path(pdf_path).exists():
             raise FileNotFoundError(f"PDF file not found: {pdf_path}")
-        
+
         # Extract text from PDF
         text = self.pdf_processor.extract_text(pdf_path)
-        
+
         if not text.strip():
             logger.warning(f"No text extracted from {pdf_path}")
             return []
-        
+
         # Split into chunks and create documents
         chunks = self.splitter.split_text(text)
         return [
@@ -578,39 +578,39 @@ class DocumentProcessor:
                     "source": pdf_path,
                     "source_type": "pdf",
                     "chunk_index": i,
-                    "file_name": Path(pdf_path).name
-                }
+                    "file_name": Path(pdf_path).name,
+                },
             )
             for i, chunk in enumerate(chunks)
         ]
 
     def _process_single_text_file(self, file_path: str) -> List[Document]:
         """Process a single text file.
-        
+
         Args:
             file_path: Path to text file.
-            
+
         Returns:
             List[Document]: Processed documents.
         """
         logger.debug(f"Processing text file: {file_path}")
-        
+
         path_obj = Path(file_path)
-        
+
         if not path_obj.exists():
             raise FileNotFoundError(f"File not found: {file_path}")
-        
+
         if not self.config.is_supported_file_type(file_path):
             raise ValueError(f"Unsupported file type: {file_path}")
-        
+
         # Read file content
         with open(file_path, "r", encoding="utf-8") as f:
             content = f.read()
-        
+
         if not content.strip():
             logger.warning(f"Empty file: {file_path}")
             return []
-        
+
         # Split into chunks and create documents
         chunks = self.splitter.split_text(content)
         return [
@@ -620,26 +620,26 @@ class DocumentProcessor:
                     "source": file_path,
                     "source_type": path_obj.suffix.lower()[1:],
                     "chunk_index": i,
-                    "file_name": path_obj.name
-                }
+                    "file_name": path_obj.name,
+                },
             )
             for i, chunk in enumerate(chunks)
         ]
 
     def _process_single_website(self, website_config: WebsiteConfig) -> List[Document]:
         """Process a single website.
-        
+
         Args:
             website_config: Website configuration.
-            
+
         Returns:
             List[Document]: Processed documents.
         """
         logger.debug(f"Processing website: {website_config.name}")
-        
+
         # Scrape website content
         scraped_docs = self.scraper.scrape_website(website_config)
-        
+
         # Create documents with metadata
         documents = []
         for doc in scraped_docs:
@@ -652,23 +652,21 @@ class DocumentProcessor:
                             "url": doc["url"],
                             "source": website_config.name,
                             "source_type": "website",
-                            "chunk_index": i
-                        }
+                            "chunk_index": i,
+                        },
                     )
                 )
-        
+
         return documents
 
     def process_files(
-        self, 
-        file_paths: List[str], 
-        file_type: Optional[str] = None
+        self, file_paths: List[str], file_type: Optional[str] = None
     ) -> List[Document]:
         """Process multiple files of any supported type.
 
         Args:
             file_paths: List of file paths to process.
-            file_type: Optional file type filter ('pdf', 'text'). 
+            file_type: Optional file type filter ('pdf', 'text').
                       If None, auto-detects from file extension.
 
         Returns:
@@ -678,46 +676,46 @@ class DocumentProcessor:
             return []
 
         all_documents = []
-        
+
         for file_path in file_paths:
             try:
                 # Auto-detect file type if not specified
                 path_obj = Path(file_path)
                 detected_type = file_type
-                
+
                 if not detected_type:
-                    if path_obj.suffix.lower() == '.pdf':
-                        detected_type = 'pdf'
-                    elif path_obj.suffix.lower() in ['.txt', '.md', '.html', '.htm']:
-                        detected_type = 'text'
+                    if path_obj.suffix.lower() == ".pdf":
+                        detected_type = "pdf"
+                    elif path_obj.suffix.lower() in [".txt", ".md", ".html", ".htm"]:
+                        detected_type = "text"
                     else:
                         logger.warning(f"Cannot auto-detect type for {file_path}")
                         continue
-                
+
                 # Process based on type
-                if detected_type == 'pdf':
+                if detected_type == "pdf":
                     documents = self._process_single_pdf(file_path)
-                elif detected_type == 'text':
+                elif detected_type == "text":
                     documents = self._process_single_text_file(file_path)
                 else:
                     logger.warning(f"Unsupported file type: {detected_type}")
                     continue
-                
+
                 all_documents.extend(documents)
                 logger.info(f"Processed {len(documents)} chunks from {file_path}")
-                
+
             except Exception as e:
                 logger.error(f"Failed to process {file_path}: {e}")
-        
+
         logger.info(f"Total processed documents: {len(all_documents)}")
         return all_documents
 
     def process_websites(self, website_configs: List[WebsiteConfig]) -> List[Document]:
         """Process multiple websites.
-        
+
         Args:
             website_configs: List of website configurations.
-            
+
         Returns:
             List[Document]: All processed documents.
         """
@@ -725,7 +723,7 @@ class DocumentProcessor:
             return []
 
         all_documents = []
-        
+
         for website_config in website_configs:
             try:
                 documents = self._process_single_website(website_config)
@@ -733,7 +731,7 @@ class DocumentProcessor:
                 logger.info(f"Processed {len(documents)} chunks from {website_config.name}")
             except Exception as e:
                 logger.error(f"Failed to process website {website_config.name}: {e}")
-        
+
         logger.info(f"Total processed documents: {len(all_documents)}")
         return all_documents
 
@@ -741,44 +739,42 @@ class DocumentProcessor:
         self,
         pdf_files: Optional[List[str]] = None,
         text_files: Optional[List[str]] = None,
-        website_configs: Optional[List[WebsiteConfig]] = None
+        website_configs: Optional[List[WebsiteConfig]] = None,
     ) -> List[Document]:
         """Process documents from multiple source types.
-        
+
         Args:
             pdf_files: List of PDF file paths.
             text_files: List of text file paths.
             website_configs: List of website configurations.
-            
+
         Returns:
             List[Document]: All processed documents.
         """
         all_documents = []
-        
+
         # Process PDFs
         if pdf_files:
             logger.info(f"Processing {len(pdf_files)} PDF files")
-            pdf_docs = self.process_files(pdf_files, file_type='pdf')
+            pdf_docs = self.process_files(pdf_files, file_type="pdf")
             all_documents.extend(pdf_docs)
-        
+
         # Process text files
         if text_files:
             logger.info(f"Processing {len(text_files)} text files")
-            text_docs = self.process_files(text_files, file_type='text')
+            text_docs = self.process_files(text_files, file_type="text")
             all_documents.extend(text_docs)
-        
+
         # Process websites
         if website_configs:
             logger.info(f"Processing {len(website_configs)} websites")
             web_docs = self.process_websites(website_configs)
             all_documents.extend(web_docs)
-        
+
         logger.info(f"Total processed documents: {len(all_documents)}")
         return all_documents
 
-    def create_document_chunks(
-        self, content_list: List[Dict[str, Any]]
-    ) -> List[Document]:
+    def create_document_chunks(self, content_list: List[Dict[str, Any]]) -> List[Document]:
         """Create document chunks from content list.
 
         Args:
@@ -801,11 +797,7 @@ class DocumentProcessor:
                 documents.append(
                     Document(
                         page_content=chunk,
-                        metadata={
-                            "url": url,
-                            "source_type": "web_content",
-                            "chunk_index": i
-                        }
+                        metadata={"url": url, "source_type": "web_content", "chunk_index": i},
                     )
                 )
 
@@ -827,12 +819,10 @@ class DocumentProcessor:
         self,
         pdf_files: Optional[List[str]] = None,
         text_files: Optional[List[str]] = None,
-        website_configs: Optional[List[WebsiteConfig]] = None
+        website_configs: Optional[List[WebsiteConfig]] = None,
     ) -> List[Document]:
         """Process mixed sources - DEPRECATED: Use process_sources instead."""
-        logger.warning(
-            "process_mixed_sources is deprecated. Use process_sources instead."
-        )
+        logger.warning("process_mixed_sources is deprecated. Use process_sources instead.")
         return self.process_sources(pdf_files, text_files, website_configs)
 
 
@@ -850,9 +840,7 @@ def create_embeddings(config: Optional[RAGConfig] = None) -> Embeddings:
     return manager.get_embeddings()
 
 
-def create_document_splitter(
-    config: Optional[RAGConfig] = None
-) -> RecursiveCharacterTextSplitter:
+def create_document_splitter(config: Optional[RAGConfig] = None) -> RecursiveCharacterTextSplitter:
     """Create document splitter instance.
 
     Args:

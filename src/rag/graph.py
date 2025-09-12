@@ -29,9 +29,12 @@ logger = logging.getLogger(__name__)
 
 class Source(BaseModel):
     """Metadata for a single source used in the answer."""
+
     title: Optional[str] = Field(None, description="Title or name of the source")
     origin: Optional[str] = Field(None, description="URL or identifier of the source")
-    snippet: Optional[str] = Field(None, description="Short excerpt from the source supporting the answer")
+    snippet: Optional[str] = Field(
+        None, description="Short excerpt from the source supporting the answer"
+    )
 
 
 class AnswerWithSources(BaseModel):
@@ -48,7 +51,9 @@ class AnswerWithSources(BaseModel):
     #         description="List of sources used to answer the question, e.g., URLs, files, documents"
     #     ),
     # ]
-    sources: List[Source] = Field(..., description="List of detailed sources used to generate the answer")
+    sources: List[Source] = Field(
+        ..., description="List of detailed sources used to generate the answer"
+    )
 
 
 class RAGState(TypedDict):
@@ -89,7 +94,7 @@ class RAGWorkflow:
     def _setup_api_keys(self) -> None:
         """Setup API keys based on the configured LLM provider."""
         provider = self.config.llm_provider.lower()
-        
+
         if provider == "google_genai":
             self._setup_google_api_key()
         elif provider == "openai":
@@ -117,7 +122,7 @@ class RAGWorkflow:
             os.environ["OPENAI_API_KEY"] = self.config.openai_api_key
             logger.info("OpenAI API key loaded from configuration")
             return
-            
+
         # Then try environment variables
         if not os.environ.get("OPENAI_API_KEY"):
             api_key = os.getenv("OPENAI_API_KEY")
@@ -138,30 +143,20 @@ class RAGWorkflow:
                 if self.config.llm_provider == "ollama":
                     # Initialize Ollama LLM
                     self._llm = OllamaLLM(
-                        model=self.config.ollama_model,
-                        base_url=self.config.ollama_base_url
+                        model=self.config.ollama_model, base_url=self.config.ollama_base_url
                     )
-                    logger.info(
-                        f"Initialized Ollama LLM: {self.config.ollama_model}"
-                    )
+                    logger.info(f"Initialized Ollama LLM: {self.config.ollama_model}")
                 elif self.config.llm_provider == "openai":
                     # Initialize OpenAI LLM
-                    self._llm = init_chat_model(
-                        self.config.openai_model,
-                        model_provider="openai"
-                    )
-                    logger.info(
-                        f"Initialized OpenAI LLM: {self.config.openai_model}"
-                    )
+                    self._llm = init_chat_model(self.config.openai_model, model_provider="openai")
+                    logger.info(f"Initialized OpenAI LLM: {self.config.openai_model}")
                 else:
                     # Initialize Google Gemini or other providers
                     self._llm = init_chat_model(
-                        self.config.llm_model,
-                        model_provider=self.config.llm_provider
+                        self.config.llm_model, model_provider=self.config.llm_provider
                     )
                     logger.info(
-                        f"Initialized LLM: {self.config.llm_model} "
-                        f"({self.config.llm_provider})"
+                        f"Initialized LLM: {self.config.llm_model} ({self.config.llm_provider})"
                     )
             except Exception as e:
                 logger.error(f"Failed to initialize LLM: {e}")
@@ -235,39 +230,33 @@ class RAGWorkflow:
             # Create Source objects from retrieved documents
             source_objects = []
             seen_sources = set()
-            
+
             for doc in context_docs:
                 url = doc.metadata.get("url", "Unknown")
                 if url not in seen_sources:
                     seen_sources.add(url)
-                    
+
                     # Extract title from metadata or URL
-                    title = (doc.metadata.get("title") or
-                             doc.metadata.get("file_name"))
+                    title = doc.metadata.get("title") or doc.metadata.get("file_name")
                     if not title and url != "Unknown":
                         # Extract title from URL
                         title = url.split("/")[-1] if "/" in url else url
-                    
+
                     # Create snippet from document content
-                    snippet = (doc.page_content[:500] + "..."
-                               if len(doc.page_content) > 500
-                               else doc.page_content)
-                    
-                    source_objects.append(Source(
-                        title=title,
-                        origin=url,
-                        snippet=snippet
-                    ))
+                    snippet = (
+                        doc.page_content[:500] + "..."
+                        if len(doc.page_content) > 500
+                        else doc.page_content
+                    )
+
+                    source_objects.append(Source(title=title, origin=url, snippet=snippet))
 
             # Generate prompt and get response
             prompt_template = self.get_prompt_template()
-            messages = prompt_template.invoke({
-                "question": question,
-                "context": docs_content
-            })
+            messages = prompt_template.invoke({"question": question, "context": docs_content})
 
             llm = self.get_llm()
-            
+
             # Handle different LLM types
             if self.config.llm_provider == "ollama":
                 # For Ollama, we get plain text response
@@ -277,26 +266,26 @@ class RAGWorkflow:
                 else:
                     # Fallback for different message formats
                     prompt_text = str(messages)
-                
+
                 answer_text = llm.invoke(prompt_text)
                 # Convert to string safely
                 if isinstance(answer_text, str):
                     final_answer = answer_text
-                elif hasattr(answer_text, 'content'):
+                elif hasattr(answer_text, "content"):
                     final_answer = str(answer_text.content)
                 else:
                     final_answer = str(answer_text)
-                    
+
                 response = AnswerWithSources(
                     answer=final_answer,
-                    sources=source_objects[:5]  # Use our extracted sources
+                    sources=source_objects[:5],  # Use our extracted sources
                 )
             else:
                 # For Google Gemini, OpenAI and other chat models
                 # that support structured output
                 structured_llm = llm.with_structured_output(AnswerWithSources)
                 response = structured_llm.invoke(messages)
-                
+
                 # Ensure sources are included as Source objects
                 if hasattr(response, "sources") and not response.sources:
                     response.sources = source_objects[:5]
@@ -316,8 +305,7 @@ class RAGWorkflow:
             logger.error(f"Generation failed: {e}")
             return {
                 "answer": AnswerWithSources(
-                    answer="I encountered an error while generating.",
-                    sources=[]
+                    answer="I encountered an error while generating.", sources=[]
                 )
             }
 
@@ -362,8 +350,7 @@ class RAGWorkflow:
             if not isinstance(answer, AnswerWithSources):
                 # Fallback if answer is not properly structured
                 answer = AnswerWithSources(
-                    answer=str(answer) if answer else "No answer generated",
-                    sources=[]
+                    answer=str(answer) if answer else "No answer generated", sources=[]
                 )
 
             logger.info(f"RAG workflow completed for: {question[:30]}")
@@ -371,10 +358,7 @@ class RAGWorkflow:
 
         except Exception as e:
             logger.error(f"RAG workflow failed: {e}")
-            return AnswerWithSources(
-                answer="I encountered an error while processing.",
-                sources=[]
-            )
+            return AnswerWithSources(answer="I encountered an error while processing.", sources=[])
 
     def invoke_async(self, question: str) -> dict:
         """Execute the RAG workflow asynchronously.

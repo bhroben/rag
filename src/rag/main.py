@@ -62,18 +62,13 @@ class RAGApplication:
 
             # Use configured website sources (defaults to pandas)
             if self.config.website_configs:
-                documents = self.document_processor.process_websites(
-                    self.config.website_configs
-                )
+                documents = self.document_processor.process_websites(self.config.website_configs)
             else:
                 # Fallback: import pandas config if no configs are set
                 from .conf import PANDAS_CONFIG
-                logger.info(
-                    "No website configs found, using pandas documentation as default"
-                )
-                documents = self.document_processor.process_websites(
-                    [PANDAS_CONFIG]
-                )
+
+                logger.info("No website configs found, using pandas documentation as default")
+                documents = self.document_processor.process_websites([PANDAS_CONFIG])
 
             if not documents:
                 logger.warning("No documents were processed")
